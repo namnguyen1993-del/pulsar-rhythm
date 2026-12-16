@@ -83,6 +83,8 @@ export class Game {
     this.cv.style.width = W + 'px'; this.cv.style.height = H + 'px';
     this.dpr = dpr; this.W = W; this.H = H;
     this.ins = safeInsets();
+    // bottom margin: safe area or any part of the canvas the screen doesn't actually show
+    this.ins.b = Math.max(this.ins.b, H - window.innerHeight) + 8;
     this.rot = H > W; // portrait: play on a rotated playfield
     const rr = this.p.radius;
     let VW, VH, padL, padR;
@@ -649,10 +651,10 @@ export class Game {
     const pop = Math.max(0, 1 - (now - this.comboPop) / 160);
     g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillStyle = '#fff';
     g.font = `900 ${Math.round(38 * (1 + pop * 0.18))}px Orbitron, system-ui, sans-serif`;
-    if (this.combo > 0) { g.shadowColor = kiai ? '#ff40a0' : '#5ff0ff'; g.shadowBlur = 12; g.fillText(this.combo + 'x', L + 4, H - T - 10); g.shadowBlur = 0; }
+    if (this.combo > 0) { g.shadowColor = kiai ? '#ff40a0' : '#5ff0ff'; g.shadowBlur = 12; g.fillText(this.combo + 'x', L + 4, H - T - 16); g.shadowBlur = 0; }
     // hit error meter
     if (this.settings.errorBar !== false) {
-      const cx = W / 2, y = H - T - 12, sc = 0.9; const w50 = this.p.w50 * sc, w100 = this.p.w100 * sc, w300 = this.p.w300 * sc;
+      const cx = W / 2, y = H - T - 16, sc = 0.9; const w50 = this.p.w50 * sc, w100 = this.p.w100 * sc, w300 = this.p.w300 * sc;
       g.globalAlpha = 0.7;
       g.fillStyle = '#ffc23d'; g.fillRect(cx - w50, y - 3, w50 * 2, 6);
       g.fillStyle = '#8dff5a'; g.fillRect(cx - w100, y - 3, w100 * 2, 6);
