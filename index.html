@@ -6,10 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Pulsar">
+<meta name="apple-mobile-web-app-title" content="TAPZ!">
 <meta name="theme-color" content="#05060d">
 <meta name="format-detection" content="telephone=no">
-<title>Pulsar</title>
+<title>TAPZ!</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -23,13 +23,16 @@
 <section id="title" class="screen active">
   <div class="logo-wrap" id="logoBtn">
     <div class="logo" id="logo">
-      <div class="logo-ring r1"></div><div class="logo-ring r2"></div><div class="logo-core"><span>PULSAR</span></div>
+      <div class="logo-ring r1"></div><div class="logo-ring r2"></div><div class="logo-core"><span>TAPZ!</span></div>
     </div>
     <div class="tap-hint">TAP TO START</div>
   </div>
   <nav class="main-menu" id="mainMenu">
     <button class="mm-btn play" data-go="select"><span class="ico">▶</span><span>Play</span><small>Pick a track</small></button>
-    <button class="mm-btn import" data-act="import"><span class="ico">＋</span><span>Import</span><small>.osz / .osu files</small></button>
+    <div class="mm-row">
+      <button class="mm-btn browse" data-go="browse"><span class="ico">⬇</span><span>Browse</span><small>Get maps</small></button>
+      <button class="mm-btn import" data-act="import"><span class="ico">＋</span><span>Import</span><small>From Files</small></button>
+    </div>
     <button class="mm-btn profile" data-go="profile"><span class="ico">★</span><span>Profile</span><small>Scores & stats</small></button>
     <button class="mm-btn settings" data-go="settings"><span class="ico">⚙</span><span>Settings</span><small>Offset, audio, visuals</small></button>
   </nav>
@@ -66,6 +69,17 @@
     <button class="pill danger" id="delBtn">Delete</button>
     <button class="go-btn" id="playBtn">PLAY ▶</button>
   </div>
+</section>
+
+<!-- BROWSE -->
+<section id="browse" class="screen">
+  <div class="br-top">
+    <button class="icon-btn" data-go="title">‹</button>
+    <input id="brSearch" type="search" placeholder="Search beatmaps online…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <div class="seg" id="brStatus"><button data-st="ranked" class="on">Ranked</button><button data-st="loved">Loved</button><button data-st="all">All</button></div>
+  </div>
+  <div class="br-grid scroll-y" id="brGrid"></div>
+  <audio id="brAudio" preload="none"></audio>
 </section>
 
 <!-- PROFILE -->
@@ -117,7 +131,7 @@
     <div class="row"><span>Delete all imported beatmaps</span><button class="pill danger" id="wipeMaps">Delete</button></div>
     <div class="row"><span>Reset all scores</span><button class="pill danger" id="wipeScores">Reset</button></div>
   </div>
-  <p class="foot">Pulsar · an original rhythm game · loads standard-mode .osu / .osz beatmaps</p>
+  <p class="foot">TAPZ! · an original rhythm game · loads standard-mode .osu / .osz beatmaps</p>
 </section>
 
 <!-- OVERLAYS -->
@@ -175,7 +189,6 @@
 </div>
 
 <div id="loading" class="overlay"><div class="spinner"></div><div id="loadingText">Loading…</div></div>
-<div id="rotate" class="overlay"><div class="rot-icon">⟳</div><div>Turn your phone sideways to play</div></div>
 <div id="toast"></div>
 <input type="file" id="fileIn" multiple hidden>
 <input type="file" id="backupIn" hidden>

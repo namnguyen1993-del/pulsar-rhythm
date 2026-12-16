@@ -75,15 +75,24 @@ export class Game {
     this.cv.style.width = W + 'px'; this.cv.style.height = H + 'px';
     this.dpr = dpr; this.W = W; this.H = H;
     this.ins = safeInsets();
-    const availW = W - this.ins.l - this.ins.r, availH = H - 10;
+    this.rot = H > W; // portrait: play on a rotated playfield
     const rr = this.p.radius;
+    let VW, VH, padL, padR;
+    if (this.rot) { VW = H; VH = W; padL = this.ins.t + 96; padR = this.ins.b + 56; }
+    else { VW = W; VH = H; padL = this.ins.l; padR = this.ins.r; }
+    this.VW = VW; this.VH = VH;
+    const availW = VW - padL - padR, availH = VH - 10;
     const s = Math.min(availW / (512 + rr * 2), availH / (384 + rr * 1.6)) * (this.settings.playfield || 1);
-    this.sc = s; this.ox = this.ins.l + (availW - 512 * s) / 2; this.oy = (H - 384 * s) / 2 + 6;
+    this.sc = s; this.ox = padL + (availW - 512 * s) / 2; this.oy = (VH - 384 * s) / 2 + (this.rot ? 0 : 6);
     this.sprites = {};
   }
   X(x) { return this.ox + x * this.sc; }
   Y(y) { return this.oy + y * this.sc; }
-  toField(cx, cy) { return [(cx - this.ox) / this.sc, (cy - this.oy) / this.sc]; }
+  toField(cx, cy) { if (this.rot) { const vx = cy, vy = this.W - cx; cx = vx; cy = vy; } return [(cx - this.ox) / this.sc, (cy - this.oy) / this.sc]; }
+  fieldTransform() { const d = this.dpr; if (this.rot) this.g.setTransform(0, d, -d, 0, this.W * d, 0); else this.g.setTransform(d, 0, 0, d, 0, 0); }
+  screenTransform() { const d = this.dpr; this.g.setTransform(d, 0, 0, d, 0, 0); }
+  // text that stays upright even when the playfield is rotated
+  text(str, x, y) { const g = this.g; if (!this.rot) { g.fillText(str, x, y); return; } g.save(); g.translate(x, y); g.rotate(-Math.PI / 2); g.fillText(str, 0, 0); g.restore(); }
 
   sprite(ci) {
     const key = ci;
@@ -142,7 +151,7 @@ export class Game {
         const [x, y] = this.toField(e.clientX, e.clientY); this.mouse = [x, y];
         for (const k of ['kz', 'kx']) { const p = this.pointers.get(k); if (p) { this.spinInput(p, x, y); p.x = x; p.y = y; } }
       },
-      resize: () => this.resize(),
+      resize: () => { const was = this.rot; this.resize(); if (was !== this.rot) this.pause(); },
       vis: () => { if (document.hidden) this.pause(); },
     };
     cv.addEventListener('pointerdown', this.h.down);
@@ -164,8 +173,8 @@ export class Game {
 
   handleUiTap(cx, cy) {
     // pause button (top-left)
-    if (cx < this.ins.l + 64 && cy < 64) { this.pause(); return true; }
-    if (this.skipVisible && cx > this.W - this.ins.r - 170 && cy > this.H - 90) { this.skip(); return true; }
+    if (cx < this.ins.l + 64 && cy < this.ins.t + 64) { this.pause(); return true; }
+    if (this.skipVisible && cx > this.W - this.ins.r - 170 && cy > this.H - this.ins.b - 90) { this.skip(); return true; }
     return false;
   }
 
@@ -398,6 +407,7 @@ export class Game {
       g.globalAlpha = 1;
     } else this.drawGrid(g, t, ph);
     if (kiai) { g.fillStyle = `rgba(120,160,255,${0.06 * (1 - ph) ** 2})`; g.fillRect(0, 0, this.W, this.H); }
+    this.fieldTransform();
 
     const R = p.radius * s;
     // objects: draw later ones first
@@ -434,7 +444,7 @@ export class Game {
       g.globalAlpha = 1 - age ** 2; g.fillStyle = JC[pp.res];
       g.font = `900 ${Math.round(R * (pp.res ? 0.7 : 0.9) * (1 + 0.15 * Math.max(0, 1 - age * 4)))}px Orbitron, system-ui, sans-serif`;
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(pp.res ? String(pp.res) : '✕', this.X(pp.x), this.Y(pp.y) - age * 18 - (pp.res ? 0 : 0));
+      this.text(pp.res ? String(pp.res) : '✕', this.X(pp.x) + (this.rot ? age * 18 : 0), this.Y(pp.y) - (this.rot ? 0 : age * 18));
     }
     this.popups = this.popups.filter(pp => now - pp.t < 600);
     g.globalAlpha = 1;
@@ -444,6 +454,7 @@ export class Game {
     g.globalAlpha = 1;
     if (this.auto) { const [x, y] = this.lastPtr; this.autoCur = this.autoCur ? [this.autoCur[0] + (x - this.autoCur[0]) * 0.45, this.autoCur[1] + (y - this.autoCur[1]) * 0.45] : [x, y]; g.fillStyle = '#fff'; g.shadowColor = '#5ff0ff'; g.shadowBlur = 16; g.beginPath(); g.arc(this.X(this.autoCur[0]), this.Y(this.autoCur[1]), 9, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0; }
     if (this.mods.includes('FL')) this.drawFlashlight(g);
+    this.screenTransform();
     this.drawHud(g, now, t, kiai, ph);
     if (this.failed) {
       const a = Math.min(1, (now - this.failT) / 1200);
@@ -491,7 +502,7 @@ export class Game {
     if (!o.headDone || o.kind === 'circle') {
       g.fillStyle = '#fff'; g.font = `800 ${Math.round(R * 0.72 * scale)}px Orbitron, system-ui, sans-serif`;
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(o.comboNum, this.X(x) + sx, this.Y(y) + R * 0.04);
+      this.text(o.comboNum, this.X(x) + sx + (this.rot ? -R * 0.04 : 0), this.Y(y) + (this.rot ? 0 : R * 0.04));
     }
     g.globalAlpha = 1;
   }
@@ -563,7 +574,7 @@ export class Game {
     const appear = Math.min(1, Math.max(0, (t - (o.time - p.preempt * 0.5)) / 300));
     let a = appear; if (o.done) a *= Math.max(0, 1 - (t - o.endTime) / 250);
     if (a <= 0) return;
-    const Rm = Math.min(this.H * 0.42, 190 * this.sc);
+    const Rm = Math.min(this.VH * 0.42, 190 * this.sc);
     const prog = Math.min(1, o.rot / (Math.PI * 2) / o.need);
     const timeLeft = t < o.time ? 1 : Math.max(0, 1 - (t - o.time) / (o.endTime - o.time));
     g.save(); g.globalAlpha = a; g.translate(cx, cy);
@@ -583,9 +594,9 @@ export class Game {
     g.restore();
     g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
     g.font = `900 ${Math.round(Rm * 0.18)}px Orbitron, system-ui, sans-serif`;
-    g.fillText(prog >= 1 ? (o.bonusSpins ? `+${o.bonusSpins * 1000}` : 'CLEAR!') : 'SPIN!', cx, cy);
+    this.text(prog >= 1 ? (o.bonusSpins ? `+${o.bonusSpins * 1000}` : 'CLEAR!') : 'SPIN!', cx, cy);
     g.font = `600 ${Math.round(Rm * 0.08)}px Orbitron, system-ui, sans-serif`; g.fillStyle = 'rgba(255,255,255,0.7)';
-    g.fillText(`${Math.round(o.rpm)} RPM`, cx, cy + Rm * 0.75);
+    if (this.rot) this.text(`${Math.round(o.rpm)} RPM`, cx - Rm * 0.75, cy); else g.fillText(`${Math.round(o.rpm)} RPM`, cx, cy + Rm * 0.75);
     g.globalAlpha = 1;
   }
 
@@ -595,13 +606,14 @@ export class Game {
     const cx = this.X(x), cy = this.Y(y);
     const grd = g.createRadialGradient(cx, cy, r * 0.55, cx, cy, r);
     grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,0.97)');
-    g.fillStyle = grd; g.fillRect(0, 0, this.W, this.H);
+    g.fillStyle = grd; g.fillRect(-50, -50, this.VW + 100, this.VH + 100);
   }
 
   drawHud(g, now, t, kiai, ph) {
-    const W = this.W, H = this.H, L = this.ins.l + 14, Rr = W - this.ins.r - 14;
+    const W = this.W, L = this.ins.l + 14, Rr = W - this.ins.r - 14, T = this.ins.t, H = this.H - this.ins.b;
+    g.save(); g.translate(0, T);
     // health bar
-    const hw = Math.min(W * 0.36, 320);
+    const hw = this.rot ? Rr - L - 52 : Math.min(W * 0.36, 320);
     g.fillStyle = 'rgba(255,255,255,0.1)'; roundRect(g, L + 52, 16, hw, 8, 4); g.fill();
     const hg = g.createLinearGradient(L + 52, 0, L + 52 + hw, 0); hg.addColorStop(0, '#ff40a0'); hg.addColorStop(1, '#5ff0ff');
     g.fillStyle = this.health < 0.25 ? '#ff3d6e' : hg; roundRect(g, L + 52, 16, Math.max(8, hw * this.health), 8, 4); g.fill();
@@ -610,24 +622,25 @@ export class Game {
     g.fillStyle = '#fff'; g.fillRect(L + 12, 15, 4, 14); g.fillRect(L + 20, 15, 4, 14);
     // score / acc
     g.textAlign = 'right'; g.textBaseline = 'top'; g.fillStyle = '#fff';
+    const sy = this.rot ? 38 : 0;
     g.font = '800 28px Orbitron, system-ui, sans-serif';
-    g.fillText(String(Math.round(this.dispScore)).padStart(8, '0'), Rr, 8);
+    g.fillText(String(Math.round(this.dispScore)).padStart(8, '0'), Rr, 8 + sy);
     g.font = '600 16px Orbitron, system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.8)';
-    g.fillText((this.acc * 100).toFixed(2) + '%', Rr, 42);
+    g.fillText((this.acc * 100).toFixed(2) + '%', Rr, 42 + sy);
     // progress
     const total = this.endTime - (this.first ? this.first.time : 0);
     const prog = Math.max(0, Math.min(1, (t - (this.first ? this.first.time : 0)) / (total || 1)));
-    g.strokeStyle = 'rgba(255,255,255,0.15)'; g.lineWidth = 3; g.beginPath(); g.arc(Rr - 118, 51, 8, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = t < (this.first ? this.first.time : 0) ? '#8dff5a' : '#fff'; g.beginPath(); g.arc(Rr - 118, 51, 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (t < (this.first ? this.first.time : 0) ? 1 : prog)); g.stroke();
-    if (this.mods.length) { g.font = '700 12px Orbitron, system-ui, sans-serif'; g.fillStyle = '#ffc23d'; g.fillText(this.mods.join(' '), Rr, 64); }
+    g.strokeStyle = 'rgba(255,255,255,0.15)'; g.lineWidth = 3; g.beginPath(); g.arc(Rr - 118, 51 + sy, 8, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = t < (this.first ? this.first.time : 0) ? '#8dff5a' : '#fff'; g.beginPath(); g.arc(Rr - 118, 51 + sy, 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (t < (this.first ? this.first.time : 0) ? 1 : prog)); g.stroke();
+    if (this.mods.length) { g.font = '700 12px Orbitron, system-ui, sans-serif'; g.fillStyle = '#ffc23d'; g.fillText(this.mods.join(' '), Rr, 64 + sy); }
     // combo
     const pop = Math.max(0, 1 - (now - this.comboPop) / 160);
     g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillStyle = '#fff';
     g.font = `900 ${Math.round(38 * (1 + pop * 0.18))}px Orbitron, system-ui, sans-serif`;
-    if (this.combo > 0) { g.shadowColor = kiai ? '#ff40a0' : '#5ff0ff'; g.shadowBlur = 12; g.fillText(this.combo + 'x', L + 4, H - 10); g.shadowBlur = 0; }
+    if (this.combo > 0) { g.shadowColor = kiai ? '#ff40a0' : '#5ff0ff'; g.shadowBlur = 12; g.fillText(this.combo + 'x', L + 4, H - T - 10); g.shadowBlur = 0; }
     // hit error meter
     if (this.settings.errorBar !== false) {
-      const cx = W / 2, y = H - 12, sc = 0.9; const w50 = this.p.w50 * sc, w100 = this.p.w100 * sc, w300 = this.p.w300 * sc;
+      const cx = W / 2, y = H - T - 12, sc = 0.9; const w50 = this.p.w50 * sc, w100 = this.p.w100 * sc, w300 = this.p.w300 * sc;
       g.globalAlpha = 0.7;
       g.fillStyle = '#ffc23d'; g.fillRect(cx - w50, y - 3, w50 * 2, 6);
       g.fillStyle = '#8dff5a'; g.fillRect(cx - w100, y - 3, w100 * 2, 6);
@@ -638,12 +651,13 @@ export class Game {
       g.globalAlpha = 1;
     }
     if (this.skipVisible) {
-      const bx = Rr - 150, by = H - 70;
+      const bx = Rr - 150, by = H - T - 70;
       g.fillStyle = 'rgba(95,240,255,0.15)'; g.strokeStyle = '#5ff0ff'; g.lineWidth = 2; roundRect(g, bx, by, 150, 50, 14); g.fill(); g.stroke();
       g.fillStyle = '#fff'; g.font = '800 18px Orbitron, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText('SKIP ▸▸', bx + 75, by + 26);
     }
-    if (this.auto) { g.textAlign = 'center'; g.textBaseline = 'top'; g.font = '700 13px Orbitron, system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillText('AUTOPLAY', W / 2, 10); }
+    if (this.auto) { g.textAlign = 'center'; g.textBaseline = 'top'; g.font = '700 13px Orbitron, system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillText('AUTOPLAY', W / 2, this.rot ? 96 : 10); }
+    g.restore();
   }
 }
 

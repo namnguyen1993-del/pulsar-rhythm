@@ -1,11 +1,11 @@
 {
-  "name": "Pulsar",
-  "short_name": "Pulsar",
+  "name": "TAPZ!",
+  "short_name": "TAPZ!",
   "description": "A touch rhythm game: tap circles, ride sliders, spin spinners. Loads .osu / .osz beatmaps.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#05060d",
   "theme_color": "#05060d",
   "icons": [

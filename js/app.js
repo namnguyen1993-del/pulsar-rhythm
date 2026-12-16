@@ -4,6 +4,7 @@ import { parseOsu, estimateStars, bpmOf, mapLength, MODS, modMultiplier, rateOf 
 import { audio } from './audio.js';
 import { Game, gradeOf } from './game.js';
 import { demoSet, renderDemoAudio, DEMO_ID } from './demo.js';
+import { searchSets, downloadSet } from './browse.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -65,7 +66,7 @@ async function buildSet(files, opts = {}) {
       CS: m.CS, AR: m.AR, OD: m.OD, HP: m.HP, bpm, length: mapLength(m) - (m.objects[0]?.time || 0), objects: m.objects.length, audio: m.audio, bg: m.bg, preview: m.previewTime,
       circles: m.objects.filter(o => o.kind === 'circle').length, sliders: m.objects.filter(o => o.kind === 'slider').length, spinners: m.objects.filter(o => o.kind === 'spinner').length });
   }
-  if (!maps.length) throw new Error(skipped ? 'Only taiko/catch/mania difficulties in this set; Pulsar plays standard maps' : 'No playable difficulties');
+  if (!maps.length) throw new Error(skipped ? 'Only taiko/catch/mania difficulties in this set; TAPZ! plays standard maps' : 'No playable difficulties');
   maps.sort((a, b) => a.stars - b.stars);
   const id = opts.id || (setIdNum > 0 ? 'set-' + setIdNum : 'h-' + hash(first.title + '|' + first.artist + '|' + first.creator));
   // keep only the files we need (difficulties, audio, backgrounds)
@@ -105,6 +106,8 @@ async function importFiles(fileList) {
 
 async function loadSets() {
   S.sets = await db.allSets();
+  const oldDemo = S.sets.find(s => s.id === DEMO_ID);
+  if (oldDemo && oldDemo.artist !== 'TAPZ!') { S.sets = S.sets.filter(s => s !== oldDemo); }
   if (!S.sets.some(s => s.id === DEMO_ID)) {
     const d = demoSet(); const set = await buildSet(d.files, { id: DEMO_ID, builtin: true, added: 0 });
     await db.putSet(set); S.sets.push(set);
@@ -150,6 +153,7 @@ function go(name) {
   if (name === 'select') renderSelect();
   if (name === 'profile') renderProfile();
   if (name === 'settings') renderSettings();
+  if (name === 'browse') openBrowse(); else stopBrPreview();
   if (name === 'title') { $('#title').classList.add('open'); }
   audio.play('ui', 0.6);
 }
@@ -304,7 +308,7 @@ $('#sortBtn').addEventListener('click', () => { const order = ['added', 'title',
 $('#randomBtn').addEventListener('click', () => { const l = sortedSets(); if (!l.length) return; const s = l[Math.floor(Math.random() * l.length)]; S.sel = { setId: s.id, file: s.maps[Math.floor(Math.random() * s.maps.length)].file }; renderSelect(); previewSelected(); });
 $('#delBtn').addEventListener('click', async () => {
   const p = selectedMap(); if (!p || p.set.builtin) return;
-  if (!confirm(`Delete "${p.set.title}" from Pulsar? Your scores stay saved.`)) return;
+  if (!confirm(`Delete "${p.set.title}" from TAPZ!? Your scores stay saved.`)) return;
   await db.deleteSet(p.set.id); S.sel = null; await loadSets(); renderSelect(); toast('Beatmap deleted');
 });
 $('#playBtn').addEventListener('click', () => startPlay());
@@ -329,7 +333,6 @@ let pendingStart = null;
 async function startPlay() {
   const p = selectedMap(); if (!p) return;
   audio.init();
-  if (!isLandscape()) { $('#rotate').classList.add('show'); pendingStart = true; return; }
   loading(true, 'Loading beatmap…');
   try {
     const { set, m } = p;
@@ -358,7 +361,7 @@ async function startPlay() {
 function endGame() { if (S.game) { S.game.destroy(); S.game = null; } $('#game').classList.add('hidden'); ['#pausePanel', '#failPanel'].forEach(s => $(s).classList.remove('show')); }
 function retry() { endGame(); startPlay(); }
 function quitToSelect() { endGame(); go('select'); previewSelected(); }
-$('#resumeBtn').addEventListener('click', () => { if (!isLandscape()) { $('#rotate').classList.add('show'); return; } $('#pausePanel').classList.remove('show'); S.game && S.game.resume(); });
+$('#resumeBtn').addEventListener('click', () => { $('#pausePanel').classList.remove('show'); S.game && S.game.resume(); });
 $('#retryBtn').addEventListener('click', retry);
 $('#quitBtn').addEventListener('click', quitToSelect);
 $('#failRetry').addEventListener('click', retry);
@@ -402,12 +405,70 @@ function showResults(r) {
 $('#resRetry').addEventListener('click', () => { go('select'); startPlay(); });
 $('#resBack').addEventListener('click', () => go('select'));
 
-addEventListener('resize', () => {
-  const land = isLandscape();
-  if (S.game && !land) { S.game.pause(); $('#rotate').classList.add('show'); }
-  if (land && $('#rotate').classList.contains('show')) { $('#rotate').classList.remove('show'); if (pendingStart) { pendingStart = null; setTimeout(startPlay, 300); } }
+
+// ---------------- online browser ----------------
+const BR = { q: '', status: 'ranked', page: 0, sets: [], loading: false, dl: {} };
+function installed(id) { return S.sets.some(s => s.id === 'set-' + id); }
+function openBrowse() { if (!BR.sets.length && !BR.loading) brSearch(true); }
+async function brSearch(reset) {
+  if (BR.loading) return;
+  BR.loading = true;
+  if (reset) { BR.page = 0; BR.sets = []; $('#brGrid').innerHTML = '<div class="br-msg"><div class="spinner" style="margin:0 auto 10px"></div>Searching…</div>'; }
+  try {
+    const r = await searchSets(BR.q, BR.page, BR.status);
+    BR.sets = BR.sets.concat(r.sets.filter(s => !BR.sets.some(x => x.id === s.id))); BR.more = r.more; BR.mirror = r.mirror; BR.err = null;
+  } catch (e) { BR.err = e.message; }
+  BR.loading = false; renderBrowse();
+}
+function renderBrowse() {
+  const g = $('#brGrid');
+  if (BR.err && !BR.sets.length) {
+    g.innerHTML = `<div class="br-msg">Couldn't reach the beatmap servers right now.<br><small>${esc(BR.err)}</small><br><br>You can still download <b>.osz</b> files in Safari from the <a href="https://osu.ppy.sh/beatmapsets" target="_blank" rel="noopener">official beatmap listing</a>, then use <b>Import</b>.<br><br><button class="pill" id="brRetry">Try again</button></div>`;
+    $('#brRetry').onclick = () => brSearch(true); return;
+  }
+  if (!BR.sets.length) { g.innerHTML = '<div class="br-msg">No standard-mode beatmaps found.</div>'; return; }
+  g.innerHTML = BR.sets.map(s => {
+    const inst = installed(s.id); const d = BR.dl[s.id];
+    const label = inst ? '✓ Installed' : d ? (d.err ? 'Retry ⬇' : d.pct != null ? `${d.pct}%` : 'Starting…') : '⬇ Download';
+    return `<div class="br-card" data-id="${s.id}"><div class="cv" style="background-image:url('${s.cover}')"></div>
+      <div class="in"><div class="st">${esc(s.status)}</div><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist)} · ${esc(s.creator)}</div>
+      <div class="chips">${s.maps.slice(0, 10).map(m => `<span style="background:${starColor(m.stars)}" title="${esc(m.version)}">${m.stars.toFixed(1)}</span>`).join('')}${s.maps.length > 10 ? `<span style="background:#fff">+${s.maps.length - 10}</span>` : ''}</div></div>
+      <div class="acts"><button class="pv ${BR.playing === s.id ? 'on' : ''}">${BR.playing === s.id ? '■' : '▶'}</button><button class="dl ${inst ? 'done' : ''}"><i style="width:${d && d.pct ? d.pct : 0}%"></i><span>${label}</span></button></div></div>`;
+  }).join('') + (BR.more ? '<button class="pill br-more" id="brMore">Load more</button>' : '');
+  const more = $('#brMore'); if (more) more.onclick = () => { BR.page++; more.textContent = 'Loading…'; brSearch(false); };
+}
+function stopBrPreview() { const a = $('#brAudio'); if (a && !a.paused) a.pause(); if (BR.playing) { BR.playing = null; if (S.screen === 'browse') renderBrowse(); } }
+$('#brGrid').addEventListener('click', async e => {
+  const card = e.target.closest('.br-card'); if (!card) return; const id = +card.dataset.id; const set = BR.sets.find(s => s.id === id);
+  if (e.target.closest('.pv')) {
+    const a = $('#brAudio');
+    if (BR.playing === id) { stopBrPreview(); return; }
+    audio.stopPreview(); previewKey = null;
+    a.src = set.preview; a.volume = S.settings.musicVol; a.play().catch(() => toast('No preview for this one'));
+    a.onended = () => stopBrPreview();
+    BR.playing = id; renderBrowse(); return;
+  }
+  if (e.target.closest('.dl')) {
+    if (installed(id)) { S.sel = { setId: 'set-' + id, file: S.sets.find(s => s.id === 'set-' + id).maps[0].file }; go('select'); previewSelected(); return; }
+    if (BR.dl[id] && !BR.dl[id].err) return;
+    BR.dl[id] = { pct: 0 }; renderBrowse();
+    try {
+      let lastR = 0;
+      const buf = await downloadSet(id, (got, total) => { const pct = total ? Math.floor(got / total * 100) : null; BR.dl[id].pct = pct ?? Math.round(got / 1048576 * 10) / 10 + ' MB'; const now = performance.now(); if (now - lastR > 150) { lastR = now; renderBrowse(); } });
+      BR.dl[id].pct = 'Installing';
+      renderBrowse();
+      const files = await readZip(buf);
+      const built = await buildSet(files, { id: 'set-' + id });
+      await db.putSet(built); await loadSets();
+      delete BR.dl[id]; renderBrowse();
+      toast(`Added ${built.title}${built.skipped ? ` (${built.skipped} non-standard diffs skipped)` : ''}`);
+    } catch (err) { console.error(err); BR.dl[id] = { err: true }; renderBrowse(); toast(err.message, 4000); }
+  }
 });
-$('#rotate').addEventListener('click', () => { if (!S.game && !pendingStart) $('#rotate').classList.remove('show'); });
+let brT;
+$('#brSearch').addEventListener('input', e => { BR.q = e.target.value; clearTimeout(brT); brT = setTimeout(() => brSearch(true), 450); });
+$('#brSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(brT); e.target.blur(); brSearch(true); } });
+$('#brStatus').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; BR.status = b.dataset.st; $$('#brStatus button').forEach(x => x.classList.toggle('on', x === b)); brSearch(true); });
 
 // ---------------- profile ----------------
 async function renderProfile() {
@@ -457,16 +518,16 @@ $('#wipeMaps').addEventListener('click', async () => { if (!confirm('Delete all 
 $('#wipeScores').addEventListener('click', async () => { if (!confirm('Reset all your scores and stats? This cannot be undone.')) return; await db.clearScores(); await db.set('stats', { plays: 0, time: 0 }); toast('Scores reset'); });
 $('#exportBtn').addEventListener('click', async () => {
   const data = { app: 'pulsar', v: 1, date: Date.now(), settings: S.settings, stats: await db.get('stats'), scores: await db.allScores() };
-  const name = `pulsar-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const name = `tapz-backup-${new Date().toISOString().slice(0, 10)}.json`;
   const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Pulsar backup' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'TAPZ! backup' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
 });
 $('#restoreBtn').addEventListener('click', () => $('#backupIn').click());
 $('#backupIn').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
-    const d = JSON.parse(await f.text()); if (d.app !== 'pulsar') throw new Error('Not a Pulsar backup');
+    const d = JSON.parse(await f.text()); if (d.app !== 'pulsar') throw new Error('Not a TAPZ! backup');
     const existing = new Set((await db.allScores()).map(s => s.mapKey + s.date));
     let n = 0; for (const s of d.scores || []) { if (existing.has(s.mapKey + s.date)) continue; delete s.id; await db.addScore(s); n++; }
     if (d.settings) { S.settings = { ...DEFAULTS, ...d.settings }; saveSettings(); }
@@ -507,7 +568,7 @@ $('#title').addEventListener('click', e => { if (!menuOpened) openMenu(); });
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 // stop bounce scrolling on non-scroll areas
-document.addEventListener('touchmove', e => { if (!e.target.closest('.scroll, .set-list, .board, .sheet, input[type=range]')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (!e.target.closest('.scroll, .scroll-y, .set-list, .board, .sheet, input[type=range]')) e.preventDefault(); }, { passive: false });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { audio.stopPreview(); previewKey = null; } else if (!S.game && menuOpened) previewSelected(); });
 
 // drag & drop for desktop

@@ -150,8 +150,8 @@ StackLeniency: 0.7
 [Metadata]
 Title:Neon Drift
 TitleUnicode:Neon Drift
-Artist:Pulsar
-Creator:Pulsar
+Artist:TAPZ!
+Creator:TAPZ!
 Version:${cfg.name}
 
 [Difficulty]
@@ -180,6 +180,6 @@ ${objs.join('\n')}
 
 export function demoSet() {
   const files = {};
-  ['Easy', 'Normal', 'Hard'].forEach((n, i) => { files[`Pulsar - Neon Drift (Pulsar) [${n}].osu`] = new Blob([genMap(i)], { type: 'text/plain' }); });
+  ['Easy', 'Normal', 'Hard'].forEach((n, i) => { files[`TAPZ - Neon Drift (TAPZ) [${n}].osu`] = new Blob([genMap(i)], { type: 'text/plain' }); });
   return { id: DEMO_ID, builtin: true, files, added: 0 };
 }
