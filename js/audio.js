@@ -5,7 +5,7 @@ export const audio = {
   musicVol: 0.8, sfxVol: 0.7,
 
   init() {
-    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); return; }
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     const AC = window.AudioContext || window.webkitAudioContext;
     this.ctx = new AC({ latencyHint: 'interactive' });
@@ -68,6 +68,8 @@ export const audio = {
     this.perfAnchor = performance.now(); this.playing = true;
     this.lastT = fromMs;
   },
+  get running() { return this.ctx && this.ctx.state === 'running'; },
+  async wake() { this.init(); try { await Promise.race([this.ctx.resume(), new Promise(r => setTimeout(r, 400))]); } catch (e) {} return this.running; },
   stop() { if (this.src) { try { this.src.stop(); } catch (e) {} this.src.disconnect(); this.src = null; } this.playing = false; },
   // map-time in ms (before user offset)
   time() {

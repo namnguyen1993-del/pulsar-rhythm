@@ -130,11 +130,12 @@ canvas#game { z-index: 5; touch-action: none; }
 .seg button { height: 32px; padding: 0 12px; border-radius: 9px; font-weight: 700; font-size: 15px; color: var(--mut); }
 .seg button.on { background: var(--violet); color: #0c0820; }
 .scroll-y { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
-.br-grid { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; align-content: start; padding-bottom: 20px; }
-.br-card { flex-shrink: 0; position: relative; border-radius: 16px; overflow: hidden; background: var(--panel); border: 1px solid var(--line); min-height: 118px; display: flex; flex-direction: column; }
-.br-card .cv { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: .45; }
-.br-card .cv::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,11,24,.95) 35%, rgba(10,11,24,.45)); }
-.br-card .in { position: relative; padding: 10px 12px; flex: 1 0 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.br-grid { flex: 1 1 0; min-height: 0; display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; align-items: flex-start; padding-bottom: 30px; }
+.br-card { flex: 1 1 270px; position: relative; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); display: block; height: auto; }
+.br-card .cv { position: absolute; inset: 0; border-radius: 15px; overflow: hidden; background-size: cover; background-position: center; opacity: .45; }
+.br-card .cv::after { content: ''; position: absolute; inset: 0; border-radius: 15px; background: linear-gradient(90deg, rgba(10,11,24,.95) 35%, rgba(10,11,24,.45)); }
+.br-card .in { position: relative; padding: 10px 12px 8px; display: block; min-width: 0; }
+.br-card .in > * + * { margin-top: 2px; }
 .br-card .t { font-family: var(--disp); font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 44px; }
 .br-card .a { color: var(--mut); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 44px; }
 .br-card .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
@@ -147,8 +148,8 @@ canvas#game { z-index: 5; touch-action: none; }
 .br-card .acts .dl span { position: relative; }
 .br-card .acts .dl.done { background: rgba(141,255,90,.15); border-color: rgba(141,255,90,.6); color: var(--lime); }
 .br-card .acts .pv.on { background: var(--violet); color: #0c0820; }
-.br-more { grid-column: 1 / -1; justify-self: center; }
-.br-msg { grid-column: 1 / -1; text-align: center; color: var(--mut); font-weight: 600; padding: 24px; line-height: 1.4; }
+.br-more { flex-basis: 100%; margin: 0 auto; max-width: 200px; }
+.br-msg { flex-basis: 100%; text-align: center; color: var(--mut); font-weight: 600; padding: 24px; line-height: 1.4; }
 .br-msg a { color: var(--cyan); }
 
 /* ---------- PAGES ---------- */

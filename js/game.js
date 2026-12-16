@@ -269,8 +269,10 @@ export class Game {
     this.paused = true; this.pauseT = this.t; audio.stop(); this.pointers.clear();
     this.onPause && this.onPause();
   }
-  resume() {
+  async resume() {
     if (!this.paused) return;
+    await audio.wake();
+    this.stalled = false;
     this.paused = false;
     audio.start(this.buffer, Math.max(this.startT, this.pauseT - 600 * this.p.rate), this.p.rate);
     this.resumeGuard = this.pauseT;
@@ -281,6 +283,8 @@ export class Game {
 
   loop(now) {
     if (!this.running || this.paused) return;
+    // iOS can suspend/interrupt the audio engine (other audio, calls, Siri): pause so a tap can restart it
+    if (audio.ctx && audio.ctx.state !== 'running' && !this.failed) { this.stalled = true; this.pause(); return; }
     const dt = Math.min(50, now - this.lastFrame); this.lastFrame = now;
     this.t = audio.time() - (this.settings.offset || 0) * this.p.rate;
     if (this.resumeGuard !== undefined && this.t < this.resumeGuard) { /* replaying the last moment after resume; don't judge */ }

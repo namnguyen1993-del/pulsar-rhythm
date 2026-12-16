@@ -1,4 +1,4 @@
-const CACHE = 'pulsar-v3';
+const CACHE = 'pulsar-v4';
 const ASSETS = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/db.js', 'js/zip.js', 'js/beatmap.js', 'js/audio.js', 'js/game.js', 'js/demo.js', 'js/browse.js',
   'fonts/orbitron.woff2', 'fonts/rajdhani-500.woff2', 'fonts/rajdhani-600.woff2', 'fonts/rajdhani-700.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });

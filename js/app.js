@@ -352,11 +352,12 @@ async function startPlay() {
     S.current = { set, m, map, buffer, bg, mods };
     S.game = new Game(cv, {
       map, buffer, bg, mods, settings: S.settings,
-      onPause: () => $('#pausePanel').classList.add('show'),
+      onPause: () => { $('#pauseHint').textContent = S.game && S.game.stalled ? 'Sound was interrupted. Tap Continue to resume.' : ''; $('#pausePanel').classList.add('show'); },
       onEnd: r => finishPlay(r),
       onFail: r => { recordPlay(r); $('#failInfo').textContent = `${fmtNum(r.score)} · ${(r.acc * 100).toFixed(2)}% · ${r.maxCombo}x`; $('#failPanel').classList.add('show'); },
     });
     await document.fonts.ready;
+    await audio.wake();
     S.game.start();
   } catch (e) { console.error(e); loading(false); toast(e.message || 'Could not load this beatmap', 4000); endGame(); go('select'); }
 }
@@ -446,7 +447,7 @@ function renderBrowse() {
   }).join('') + (BR.more ? '<button class="pill br-more" id="brMore">Load more</button>' : '');
   const more = $('#brMore'); if (more) more.onclick = () => { BR.page++; more.textContent = 'Loading…'; brSearch(false); };
 }
-function stopBrPreview() { const a = $('#brAudio'); if (a && !a.paused) a.pause(); if (BR.playing) { BR.playing = null; if (S.screen === 'browse') renderBrowse(); } }
+function stopBrPreview() { const a = $('#brAudio'); if (a) { if (!a.paused) a.pause(); if (a.src) { a.removeAttribute('src'); a.load(); } } if (audio.ctx) audio.ctx.resume().catch(() => {}); if (BR.playing) { BR.playing = null; if (S.screen === 'browse') renderBrowse(); } }
 $('#brGrid').addEventListener('click', async e => {
   const card = e.target.closest('.br-card'); if (!card) return; const id = +card.dataset.id; const set = BR.sets.find(s => s.id === id);
   if (e.target.closest('.pv')) {
