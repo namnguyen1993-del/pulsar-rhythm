@@ -590,6 +590,6 @@ addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.len
   await loadSettings();
   const mods = await db.get('mods'); if (mods) S.mods = new Set(mods.filter(m => MODS[m]));
   try { await loadSets(); } catch (e) { console.error(e); toast('Storage unavailable: ' + e.message, 5000); }
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
   window.__pulsar = S;
 })();

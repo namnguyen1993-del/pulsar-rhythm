@@ -130,8 +130,8 @@ canvas#game { z-index: 5; touch-action: none; }
 .seg button { height: 32px; padding: 0 12px; border-radius: 9px; font-weight: 700; font-size: 15px; color: var(--mut); }
 .seg button.on { background: var(--violet); color: #0c0820; }
 .scroll-y { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
-.br-grid { flex: 1 1 0; min-height: 0; display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; align-items: flex-start; padding-bottom: 30px; }
-.br-card { flex: 1 1 270px; position: relative; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); display: block; height: auto; }
+.br-grid { flex: 1 1 0; min-height: 0; display: block; padding-bottom: 40px; }
+.br-card { margin: 0 0 10px; overflow: visible; position: relative; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); display: block; height: auto; }
 .br-card .cv { position: absolute; inset: 0; border-radius: 15px; overflow: hidden; background-size: cover; background-position: center; opacity: .45; }
 .br-card .cv::after { content: ''; position: absolute; inset: 0; border-radius: 15px; background: linear-gradient(90deg, rgba(10,11,24,.95) 35%, rgba(10,11,24,.45)); }
 .br-card .in { position: relative; padding: 10px 12px 8px; display: block; min-width: 0; }
@@ -141,15 +141,17 @@ canvas#game { z-index: 5; touch-action: none; }
 .br-card .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
 .br-card .chips span { font-family: var(--disp); font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 99px; color: #0a0b18; }
 .br-card .st { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
-.br-card .acts { position: relative; display: flex; gap: 6px; padding: 0 10px 10px; }
-.br-card .acts button { height: 34px; border-radius: 10px; font-weight: 700; font-size: 15px; background: rgba(255,255,255,.08); border: 1px solid var(--line); padding: 0 12px; }
-.br-card .acts .dl { flex: 1; background: linear-gradient(90deg, rgba(167,123,255,.35), rgba(95,240,255,.25)); border-color: rgba(167,123,255,.6); position: relative; overflow: hidden; }
+.br-card .acts { position: relative; display: block; padding: 4px 10px 10px; white-space: nowrap; }
+.br-card .acts .pv { width: 52px; vertical-align: top; }
+.br-card .acts .dl { width: calc(100% - 58px); margin-left: 6px; vertical-align: top; }
+.br-card .acts button { display: inline-block; height: 40px; line-height: 38px; border-radius: 10px; font-weight: 700; font-size: 15px; background: rgba(255,255,255,.08); border: 1px solid var(--line); padding: 0 12px; }
+.br-card .acts .dl { background: linear-gradient(90deg, rgba(167,123,255,.35), rgba(95,240,255,.25)); border-color: rgba(167,123,255,.6); position: relative; overflow: hidden; }
 .br-card .acts .dl i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(95,240,255,.35); width: 0; transition: width .15s; }
 .br-card .acts .dl span { position: relative; }
 .br-card .acts .dl.done { background: rgba(141,255,90,.15); border-color: rgba(141,255,90,.6); color: var(--lime); }
 .br-card .acts .pv.on { background: var(--violet); color: #0c0820; }
-.br-more { flex-basis: 100%; margin: 0 auto; max-width: 200px; }
-.br-msg { flex-basis: 100%; text-align: center; color: var(--mut); font-weight: 600; padding: 24px; line-height: 1.4; }
+.br-more { display: block; margin: 6px auto; }
+.br-msg { text-align: center; color: var(--mut); font-weight: 600; padding: 24px; line-height: 1.4; }
 .br-msg a { color: var(--cyan); }
 
 /* ---------- PAGES ---------- */
@@ -271,6 +273,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px;
   .sel-bar .pill { padding: 0 12px; }
   .br-top { flex-wrap: wrap; } .seg { order: 3; width: 100%; } .seg button { flex: 1; }
 }
+@media (orientation: landscape) { .br-card { display: inline-block; width: calc(50% - 8px); margin-right: 6px; vertical-align: top; } }
 @media (max-height: 430px) and (orientation: landscape) {
   .sel-stats { grid-template-columns: repeat(4, 1fr); } .stat { padding: 3px 7px; }
   .sel-header { min-height: 82px; }
