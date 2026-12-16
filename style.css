@@ -130,15 +130,16 @@ canvas#game { z-index: 5; touch-action: none; }
 .seg button { height: 32px; padding: 0 12px; border-radius: 9px; font-weight: 700; font-size: 15px; color: var(--mut); }
 .seg button.on { background: var(--violet); color: #0c0820; }
 .scroll-y { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
-.br-grid { flex: 1 1 0; min-height: 0; display: block; padding-bottom: 40px; }
-.br-card { margin: 0 0 10px; overflow: visible; position: relative; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); display: block; height: auto; }
+.br-grid { flex: 1 1 0; min-height: 0; min-width: 0; width: 100%; display: block; padding-bottom: 40px; overflow-x: hidden; }
+.br-card { margin: 0 0 10px; max-width: 100%; min-width: 0; box-sizing: border-box; overflow: hidden; position: relative; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); display: block; height: auto; }
 .br-card .cv { position: absolute; inset: 0; border-radius: 15px; overflow: hidden; background-size: cover; background-position: center; opacity: .45; }
 .br-card .cv::after { content: ''; position: absolute; inset: 0; border-radius: 15px; background: linear-gradient(90deg, rgba(10,11,24,.95) 35%, rgba(10,11,24,.45)); }
 .br-card .in { position: relative; padding: 10px 12px 8px; display: block; min-width: 0; }
 .br-card .in > * + * { margin-top: 2px; }
+.br-card .t, .br-card .a { max-width: 100%; }
 .br-card .t { font-family: var(--disp); font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 44px; }
 .br-card .a { color: var(--mut); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 44px; }
-.br-card .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.br-card .chips { display: flex; gap: 4px; flex-wrap: wrap; max-width: 100%; margin-top: 4px; }
 .br-card .chips span { font-family: var(--disp); font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 99px; color: #0a0b18; }
 .br-card .st { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
 .br-card .acts { position: relative; display: block; padding: 4px 10px 10px; white-space: nowrap; }
