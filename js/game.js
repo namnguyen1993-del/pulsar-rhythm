@@ -4,6 +4,13 @@ import { audio } from './audio.js';
 
 const DEFAULT_COLOURS = [[0, 229, 255], [255, 64, 160], [140, 255, 90], [255, 190, 40], [170, 120, 255]];
 const JC = { 300: '#5ff0ff', 100: '#8dff5a', 50: '#ffc23d', 0: '#ff3d6e' };
+export const JN = { 300: 'PERFECT', 100: 'GREAT', 50: 'OK', 0: 'MISS' };
+
+export function fullHeight() {
+  let el = document.getElementById('vh-probe');
+  if (!el) { el = document.createElement('div'); el.id = 'vh-probe'; el.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:100vh;height:100lvh;visibility:hidden;pointer-events:none'; document.body.appendChild(el); }
+  return Math.max(window.innerHeight, el.offsetHeight || 0);
+}
 
 export function safeInsets() {
   let el = document.getElementById('safe-probe');
@@ -14,13 +21,14 @@ export function safeInsets() {
 
 export function gradeOf(r) {
   const total = r.n300 + r.n100 + r.n50 + r.nMiss || 1;
-  const p300 = r.n300 / total, p50 = r.n50 / total;
+  // accuracy-based grades, friendlier for touch play
   const hd = r.mods.includes('HD') || r.mods.includes('FL');
-  if (r.acc >= 1) return hd ? 'XH' : 'X';
-  if (p300 > 0.9 && p50 < 0.01 && r.nMiss === 0) return hd ? 'SH' : 'S';
-  if ((p300 > 0.8 && r.nMiss === 0) || p300 > 0.9) return 'A';
-  if ((p300 > 0.7 && r.nMiss === 0) || p300 > 0.8) return 'B';
-  if (p300 > 0.6) return 'C';
+  const a = r.acc;
+  if (a >= 1) return hd ? 'XH' : 'X';
+  if (a >= 0.93 && r.nMiss === 0) return hd ? 'SH' : 'S';
+  if (a >= 0.85) return 'A';
+  if (a >= 0.75) return 'B';
+  if (a >= 0.6) return 'C';
   return 'D';
 }
 
@@ -70,7 +78,7 @@ export class Game {
   // ---------- layout ----------
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const W = window.innerWidth, H = window.innerHeight;
+    const W = window.innerWidth, H = fullHeight();
     this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr);
     this.cv.style.width = W + 'px'; this.cv.style.height = H + 'px';
     this.dpr = dpr; this.W = W; this.H = H;
@@ -442,9 +450,9 @@ export class Game {
     for (const pp of this.popups) {
       const age = (now - pp.t) / 600; if (age > 1) continue;
       g.globalAlpha = 1 - age ** 2; g.fillStyle = JC[pp.res];
-      g.font = `900 ${Math.round(R * (pp.res ? 0.7 : 0.9) * (1 + 0.15 * Math.max(0, 1 - age * 4)))}px Orbitron, system-ui, sans-serif`;
+      g.font = `900 ${Math.round(R * 0.42 * (1 + 0.2 * Math.max(0, 1 - age * 4)))}px Orbitron, system-ui, sans-serif`;
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      this.text(pp.res ? String(pp.res) : '✕', this.X(pp.x) + (this.rot ? age * 18 : 0), this.Y(pp.y) - (this.rot ? 0 : age * 18));
+      this.text(JN[pp.res], this.X(pp.x) + (this.rot ? age * 18 : 0), this.Y(pp.y) - (this.rot ? 0 : age * 18));
     }
     this.popups = this.popups.filter(pp => now - pp.t < 600);
     g.globalAlpha = 1;

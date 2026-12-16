@@ -2,7 +2,9 @@ import { db } from './db.js';
 import { readZip } from './zip.js';
 import { parseOsu, estimateStars, bpmOf, mapLength, MODS, modMultiplier, rateOf } from './beatmap.js';
 import { audio } from './audio.js';
-import { Game, gradeOf } from './game.js';
+import { Game, gradeOf, JN, fullHeight } from './game.js';
+const gr = s => (s.passed ? gradeOf(s) : 'F');
+const grLabel = g => g.replace('X', 'SS').replace('H', '');
 import { demoSet, renderDemoAudio, DEMO_ID } from './demo.js';
 import { searchSets, downloadSet } from './browse.js';
 
@@ -199,7 +201,7 @@ function selectedMap() {
 
 // ---------------- background fx (menus) ----------------
 const fx = { cv: $('#bgfx'), shapes: [], running: true };
-function fxResize() { const d = Math.min(2, devicePixelRatio || 1); fx.cv.width = innerWidth * d; fx.cv.height = innerHeight * d; fx.d = d; }
+function fxResize() { const d = Math.min(2, devicePixelRatio || 1); fx.cv.width = innerWidth * d; fx.cv.height = fullHeight() * d; fx.d = d; }
 function fxInit() {
   fxResize(); addEventListener('resize', fxResize);
   for (let i = 0; i < 26; i++) fx.shapes.push(newShape(true));
@@ -261,7 +263,7 @@ async function renderSelect() {
       <div class="head"><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist)} · mapped by ${esc(s.creator)}</div>
       <div class="dots">${s.maps.map(m => `<i style="background:${starColor(m.stars)}"></i>`).join('')}</div></div>
       <div class="diffs">${s.maps.map(m => { const b = best[mapKey(s.id, m.file)]; return `<button class="diff ${open && S.sel.file === m.file ? 'sel' : ''}" data-file="${esc(m.file)}">
-        <span class="star-chip" style="background:${starColor(m.stars)}">★ ${m.stars.toFixed(2)}</span><span class="v">${esc(m.version)}</span>${b ? `<span class="gr g-${b.grade}">${b.grade.replace('X', 'SS').replace('H', '')}</span>` : ''}</button>`; }).join('')}</div>
+        <span class="star-chip" style="background:${starColor(m.stars)}">★ ${m.stars.toFixed(2)}</span><span class="v">${esc(m.version)}</span>${b ? `<span class="gr g-${gr(b)}">${grLabel(gr(b))}</span>` : ''}</button>`; }).join('')}</div>
     </div>`;
   }).join('') || '<div class="empty">No beatmaps match.</div>';
   renderDetails();
@@ -284,7 +286,7 @@ async function renderDetails() {
     + st.map(([k, v]) => `<div class="stat"><small>${k}</small><b>${+v.toFixed(1)}</b><div class="bar"><i style="width:${v * 10}%"></i></div></div>`).join('');
   const scores = (await db.scoresFor(mapKey(set.id, m.file))).filter(s => s.passed).sort((a, b) => b.score - a.score);
   $('#boardCount').textContent = scores.length ? `${scores.length} play${scores.length > 1 ? 's' : ''}` : '';
-  $('#board').innerHTML = scores.slice(0, 20).map((s, i) => `<div class="score-row"><div class="g g-${s.grade}">${s.grade.replace('X', 'SS').replace('H', '')}</div>
+  $('#board').innerHTML = scores.slice(0, 20).map((s, i) => `<div class="score-row"><div class="g g-${gr(s)}">${grLabel(gr(s))}</div>
     <div><div class="s">${fmtNum(s.score)}</div><div class="d">${s.mods.length ? s.mods.join('') + ' · ' : ''}${new Date(s.date).toLocaleDateString()}</div></div>
     <div class="r">${(s.acc * 100).toFixed(2)}%<br><span class="d">${s.maxCombo}x${s.fc ? ' FC' : ''}</span></div></div>`).join('') || '<div class="empty">No scores yet. Go set one!</div>';
   $('#delBtn').style.display = set.builtin ? 'none' : '';
@@ -393,8 +395,15 @@ function showResults(r) {
   $('#resSub').textContent = `${m.artist} · played by ${S.settings.name}${r.mods.length ? ' · ' + r.mods.join(' ') : ''}`;
   const badges = []; if (r.newBest) badges.push('<span class="badge">NEW BEST</span>'); if (r.fc) badges.push('<span class="badge fc">FULL COMBO</span>'); if (r.mods.includes('AT')) badges.push('<span class="badge fc">AUTOPLAY</span>');
   $('#resBadges').innerHTML = badges.join('');
-  const items = [['300', r.n300, '#5ff0ff'], ['100', r.n100, '#8dff5a'], ['50', r.n50, '#ffc23d'], ['MISS', r.nMiss, '#ff3d6e'], ['ACCURACY', (r.acc * 100).toFixed(2) + '%'], ['MAX COMBO', `${r.maxCombo}x`], ['UNSTABLE RATE', r.ur.toFixed(1)], ['RATING', r.perf ? Math.round(r.perf) : '—']];
+  const items = [['PERFECT', r.n300, '#5ff0ff'], ['GREAT', r.n100, '#8dff5a'], ['OK', r.n50, '#ffc23d'], ['MISS', r.nMiss, '#ff3d6e'], ['ACCURACY', (r.acc * 100).toFixed(2) + '%'], ['MAX COMBO', `${r.maxCombo}x`], ['UNSTABLE RATE', r.ur.toFixed(1)], ['RATING', r.perf ? Math.round(r.perf) : '—']];
   $('#resGrid').innerHTML = items.map(([k, v, c]) => `<div class="stat"><small ${c ? `style="color:${c}"` : ''}>${k}</small><b>${v}</b></div>`).join('');
+  const hits = r.n300 + r.n100 + r.n50; const me = Math.round(r.meanErr || 0);
+  const off = $('#resOffset');
+  if (!r.mods.includes('AT') && hits >= 10 && Math.abs(me) >= 12) {
+    off.innerHTML = `You tapped <b>${Math.abs(me)} ms ${me > 0 ? 'late' : 'early'}</b> on average. <button class="pill" id="fixOff">Fix my timing</button>`;
+    off.style.display = '';
+    $('#fixOff').onclick = () => { S.settings.offset += me; saveSettings(); off.innerHTML = `Timing offset set to <b>${S.settings.offset > 0 ? '+' : ''}${S.settings.offset} ms</b>. Hit RETRY to feel it.`; };
+  } else off.style.display = 'none';
   const el = $('#resScore'); const t0 = performance.now();
   const tick = now => { const k = Math.min(1, (now - t0) / 1100); el.textContent = fmtNum(r.score * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
@@ -491,9 +500,9 @@ async function renderProfile() {
     .map(([k, v]) => `<div class="stat"><small>${k}</small><b>${v}</b></div>`).join('');
   const gc = { X: 0, S: 0, A: 0, B: 0, C: 0, D: 0 };
   const bestGrade = {}; for (const s of passed) { if (!bestGrade[s.mapKey] || s.score > bestGrade[s.mapKey].score) bestGrade[s.mapKey] = s; }
-  for (const s of Object.values(bestGrade)) gc[s.grade.replace('H', '')]++;
+  for (const s of Object.values(bestGrade)) gc[gr(s).replace('H', '')]++;
   $('#gradeRow').innerHTML = Object.entries(gc).map(([g, n]) => `<div><b class="g-${g}">${g === 'X' ? 'SS' : g}</b>${n}</div>`).join('');
-  const row = (s, p) => `<div class="play"><div class="g g-${s.grade}">${s.grade.replace('X', 'SS').replace('H', '')}</div>
+  const row = (s, p) => `<div class="play"><div class="g g-${gr(s)}">${grLabel(gr(s))}</div>
     <div style="min-width:0"><div class="t">${esc(s.title)} <span class="m">[${esc(s.version)}]</span></div><div class="m">${(s.acc * 100).toFixed(2)}% · ${s.maxCombo}x${s.mods.length ? ' · ' + s.mods.join('') : ''} · ${new Date(s.date).toLocaleDateString()}</div></div>
     <div class="r">${p !== undefined ? Math.round(p) + '<small>rating</small>' : fmtNum(s.score) + `<small>${s.passed ? '' : 'failed'}</small>`}</div></div>`;
   $('#topPlays').innerHTML = tops.slice(0, 15).map(x => row(x.s, x.p)).join('') || '<div class="empty">Clear a map to get your first top play.</div>';
