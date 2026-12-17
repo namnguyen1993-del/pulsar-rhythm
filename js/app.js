@@ -22,12 +22,15 @@ function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^=
 function fmtTime(ms) { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 function fmtNum(n) { return Math.round(n).toLocaleString('en-US'); }
 function starColor(s) { const stops = [[0, '#4fc0ff'], [2, '#4fffd5'], [2.7, '#7cff4f'], [3.5, '#f6f05c'], [4.5, '#ff8068'], [5.5, '#ff4e6f'], [6.5, '#c645b8'], [7.5, '#6563de'], [9, '#18158e']]; let c = stops[0][1]; for (const [v, col] of stops) if (s >= v) c = col; return c; }
+// Files are stored as ArrayBuffers (Safari can lose or hang on Blobs kept in IndexedDB); hand out fresh in-memory Blobs.
+function asBlob(v) { return v instanceof Blob ? v : new Blob([v]); }
 function findFile(set, name) {
   if (!name) return null; const n = name.replace(/\\/g, '/').toLowerCase();
-  for (const k of Object.keys(set.files)) if (k.replace(/\\/g, '/').toLowerCase() === n) return set.files[k];
-  for (const k of Object.keys(set.files)) if (k.toLowerCase().split('/').pop() === n.split('/').pop()) return set.files[k];
+  for (const k of Object.keys(set.files)) if (k.replace(/\\/g, '/').toLowerCase() === n) return asBlob(set.files[k]);
+  for (const k of Object.keys(set.files)) if (k.toLowerCase().split('/').pop() === n.split('/').pop()) return asBlob(set.files[k]);
   return null;
 }
+function withTimeout(p, ms, msg) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]); }
 function bgUrl(set, m) {
   const key = set.id + '|' + m.bg; if (S.urlCache.has(key)) return S.urlCache.get(key);
   const f = findFile(set, m.bg); const url = f ? URL.createObjectURL(f) : null; S.urlCache.set(key, url); return url;
@@ -75,7 +78,7 @@ async function buildSet(files, opts = {}) {
   const need = new Set(osuNames.map(n => n.toLowerCase()));
   for (const m of maps) { if (m.audio) need.add(m.audio.toLowerCase()); if (m.bg) need.add(m.bg.replace(/\\/g, '/').toLowerCase()); }
   const kept = {};
-  for (const [k, v] of Object.entries(blobs)) { const kk = k.replace(/\\/g, '/').toLowerCase(); if (need.has(kk) || need.has(kk.split('/').pop())) kept[k] = v; }
+  for (const [k, v] of Object.entries(blobs)) { const kk = k.replace(/\\/g, '/').toLowerCase(); if (need.has(kk) || need.has(kk.split('/').pop())) kept[k] = await v.arrayBuffer(); }
   return { id, files: kept, maps, title: first.title, artist: first.artist, creator: first.creator, added: opts.added ?? Date.now(), builtin: !!opts.builtin, skipped };
 }
 
@@ -108,6 +111,14 @@ async function importFiles(fileList) {
 
 async function loadSets() {
   S.sets = await db.allSets();
+  // migrate sets saved with Blob files to ArrayBuffers
+  for (const set of S.sets) {
+    if (set.builtin || !Object.values(set.files).some(v => v instanceof Blob)) continue;
+    try {
+      for (const k of Object.keys(set.files)) if (set.files[k] instanceof Blob) set.files[k] = await withTimeout(set.files[k].arrayBuffer(), 15000, 'read timeout');
+      await db.putSet(set);
+    } catch (e) { console.warn('migrate failed', set.id, e); set.broken = true; }
+  }
   const oldDemo = S.sets.find(s => s.id === DEMO_ID);
   if (oldDemo && oldDemo.artist !== 'TAPZ!') { S.sets = S.sets.filter(s => s !== oldDemo); }
   if (!S.sets.some(s => s.id === DEMO_ID)) {
@@ -135,16 +146,24 @@ async function demoBuffer() {
 async function getBuffer(set, m) {
   const key = set.id + '|' + (m.audio || '').toLowerCase();
   if (S.bufCache.has(key)) return S.bufCache.get(key);
-  let buf;
-  if (set.id === DEMO_ID) buf = await demoBuffer();
-  else {
-    const f = findFile(set, m.audio); if (!f) throw new Error('Audio file missing from this beatmap');
-    try { buf = await audio.decode(await f.arrayBuffer()); }
-    catch (e) { throw new Error('Your phone can\'t decode this song\'s audio format'); }
-  }
-  if (S.bufCache.size > 2) S.bufCache.delete(S.bufCache.keys().next().value);
-  S.bufCache.set(key, buf);
-  return buf;
+  // one decode per song at a time (preview and PLAY used to decode the same song twice)
+  S.decoding = S.decoding || new Map();
+  if (S.decoding.has(key)) return S.decoding.get(key);
+  const job = (async () => {
+    let buf;
+    if (set.id === DEMO_ID) buf = await demoBuffer();
+    else {
+      const f = findFile(set, m.audio); if (!f) throw new Error('Audio file missing from this beatmap');
+      const bytes = await withTimeout(f.arrayBuffer(), 15000, 'Couldn\'t read this song from storage. Delete it and download it again.');
+      try { buf = await withTimeout(audio.decode(bytes), 30000, 'decode timeout'); }
+      catch (e) { throw new Error('Your phone can\'t decode this song\'s audio (' + (m.audio.split('.').pop() || '?') + ')'); }
+    }
+    if (S.bufCache.size > 1) S.bufCache.delete(S.bufCache.keys().next().value);
+    S.bufCache.set(key, buf);
+    return buf;
+  })();
+  S.decoding.set(key, job);
+  try { return await job; } finally { S.decoding.delete(key); }
 }
 
 // ---------------- navigation ----------------
@@ -338,12 +357,14 @@ async function startPlay() {
   loading(true, 'Loading beatmap…');
   try {
     const { set, m } = p;
-    const text = await findFile(set, m.file).text();
+    if (set.broken) throw new Error('This beatmap\'s files got damaged in storage. Delete it and download it again.');
+    const text = await withTimeout(findFile(set, m.file).text(), 15000, 'Couldn\'t read this beatmap from storage. Delete it and download it again.');
     const map = parseOsu(text);
+    $('#loadingText').textContent = 'Loading song… (long songs can take a few seconds)';
     const buffer = await getBuffer(set, m);
     let bg = null;
     const url = m.bg ? bgUrl(set, m) : null;
-    if (url) { bg = new Image(); bg.src = url; try { await bg.decode(); } catch (e) { bg = null; } }
+    if (url) { bg = new Image(); bg.src = url; try { await withTimeout(bg.decode(), 5000, 'bg'); } catch (e) { bg = null; } }
     audio.stopPreview(); previewKey = null;
     loading(false);
     $$('.screen').forEach(s => s.classList.remove('active'));

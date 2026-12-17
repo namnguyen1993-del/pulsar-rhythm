@@ -25,10 +25,10 @@ export function gradeOf(r) {
   const hd = r.mods.includes('HD') || r.mods.includes('FL');
   const a = r.acc;
   if (a >= 1) return hd ? 'XH' : 'X';
-  if (a >= 0.93 && r.nMiss === 0) return hd ? 'SH' : 'S';
-  if (a >= 0.85) return 'A';
-  if (a >= 0.75) return 'B';
-  if (a >= 0.6) return 'C';
+  if (a >= 0.90) return hd ? 'SH' : 'S';
+  if (a >= 0.80) return 'A';
+  if (a >= 0.70) return 'B';
+  if (a >= 0.55) return 'C';
   return 'D';
 }
 
